@@ -424,7 +424,8 @@ class FloatingBaseStateSpace(StateSpace):
             q_obs, dq_obs = q_ref.detach(), dq_ref.detach()
         gyro_hat = (R_hat.transpose(-1, -2) @ w_hat.unsqueeze(-1)).squeeze(-1)
         residual = torch.cat((gyro_hat - gyro_obs, q_hat - q_obs, dq_hat - dq_obs), dim=-1)
-        scale = torch.maximum(output_std.detach(), error_floor.detach())[9:]
+        # The sensor channels are the tail of a full increment or already packed.
+        scale = torch.maximum(output_std.detach(), error_floor.detach())[-self.observation_channels :]
         return _penalty(residual / scale, loss_type=loss_type, huber_delta=huber_delta).sum(-1) / self.loss_denominator
 
     def rmse_parts(self, prediction: Any, reference: Any) -> dict[str, Any]:

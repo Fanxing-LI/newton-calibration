@@ -19,7 +19,7 @@ import argparse
 import json
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 
@@ -110,40 +110,35 @@ def _rollout_control_steps(model: Any, s0, act_model, theta, *, ctrl_stride: int
     for c in range(n_ctrl):
         lo = c * ctrl_stride
         for k in range(ctrl_stride):
-            state = model.step(state, act_model[:, lo + k], theta, history=hist) if hist is not None else model.step(
-                state, act_model[:, lo + k], theta
+            state = (
+                model.step(state, act_model[:, lo + k], theta, history=hist)
+                if hist is not None
+                else model.step(state, act_model[:, lo + k], theta)
             )
         out[:, c] = _flatten_prediction(state, floating_base=floating_base)
     return out
 
 
-def _closed_loop_nerd_tracking(
-    *,
-    model: Any,
-    episodes: list[dict[str, Any]],
-    groups: dict[str, dict[str, np.ndarray]],
-    group_order: list[str],
-    thetas_np: dict[str, np.ndarray],
-    sim_cfg: dict[str, Any],
-    cfg_dir: Path,
-    ctrl_stride: int,
-    device: str,
-    policy: Path | None,
-    mjcf: Path | None,
-    motions: Path | None,
-    max_control_steps: int | None,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Run true closed-loop policy rollout inside ParallelNeRD using Isaac Lab's built-in tracking policy."""
+class _TrackingPolicy(NamedTuple):
+    mdp: Any
+    actor: Any
+    goal_frames: int
+    xi: Any
+
+
+def _load_tracking_policy(
+    controller_paths: tuple[Path, Path, Path], *, device: str, num_envs: int, offsets: np.ndarray | None
+) -> _TrackingPolicy:
+    """Load the frozen tracking policy used for training and evaluation."""
     import re
+
     import torch
     from isaaclab_rl.supermimic.networks import Policy
     from isaaclab_tasks.contrib.g1_tracking.kinematics import G1_JOINT_NAMES, G1Kinematics
     from isaaclab_tasks.contrib.g1_tracking.motion import MotionLib
     from isaaclab_tasks.contrib.g1_tracking.tracking import XI_DIM, RewardCfg, TrackingObjective
 
-    policy_path, mjcf_path, motions_dir = resolve_controller_paths(
-        sim_cfg, cfg_dir, policy=policy, mjcf=mjcf, motions=motions
-    )
+    policy_path, mjcf_path, motions_dir = controller_paths
     checkpoint = torch.load(policy_path, map_location="cpu", weights_only=True)
     env_cfg = checkpoint["env_cfg"]
     agent = checkpoint["agent_cfg"]
@@ -184,28 +179,56 @@ def _closed_loop_nerd_tracking(
     pi = Policy(mdp_obj.obs_dim, goal_dim, hist=hist_len, amp_dtype=amp_dtype).to(device)
     pi.load_state_dict(checkpoint["pi"])
     pi.eval()
+    xi = torch.zeros((num_envs, XI_DIM), dtype=torch.float32, device=device)
+    if offsets is not None:
+        xi[:, 1 : 1 + len(G1_JOINT_NAMES)] = torch.as_tensor(offsets, dtype=torch.float32, device=device)
+    return _TrackingPolicy(mdp_obj, pi, goal_frames, xi)
 
+
+def _closed_loop_nerd_tracking(
+    *,
+    model: Any,
+    episodes: list[dict[str, Any]],
+    groups: dict[str, dict[str, np.ndarray]],
+    group_order: list[str],
+    thetas_np: dict[str, np.ndarray],
+    sim_cfg: dict[str, Any],
+    cfg_dir: Path,
+    ctrl_stride: int,
+    device: str,
+    policy: Path | None,
+    mjcf: Path | None,
+    motions: Path | None,
+    max_control_steps: int | None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Run true closed-loop policy rollout inside ParallelNeRD using Isaac Lab's built-in tracking policy."""
+    import torch
+
+    paths = resolve_controller_paths(sim_cfg, cfg_dir, policy=policy, mjcf=mjcf, motions=motions)
     full_slots = [(g, ep) for g in group_order for ep in episodes]
     n_slots = len(full_slots)
+    offsets = np.stack([groups[g]["offset"] for g, _ in full_slots], axis=0)
+    mdp_obj, pi, goal_frames, xi = _load_tracking_policy(paths, device=device, num_envs=n_slots, offsets=offsets)
+    motion = mdp_obj.motion
     max_ctrl = max(len(ep["actions_ctrl"]) for _, ep in full_slots)
     if max_control_steps is not None:
         max_ctrl = min(max_ctrl, int(max_control_steps))
 
-    s0_t = torch.as_tensor(np.stack([ep["states_ctrl"][0] for _, ep in full_slots], axis=0), dtype=torch.float32, device=device)
-    th_t = torch.as_tensor(np.stack([thetas_np[g] for g, _ in full_slots], axis=0), dtype=torch.float32, device=device)
-    xi = torch.zeros((n_slots, XI_DIM), dtype=torch.float32, device=device)
-    xi[:, 1 : 1 + len(G1_JOINT_NAMES)] = torch.as_tensor(
-        np.stack([groups[g]["offset"] for g, _ in full_slots], axis=0), dtype=torch.float32, device=device
+    s0_t = torch.as_tensor(
+        np.stack([ep["states_ctrl"][0] for _, ep in full_slots], axis=0), dtype=torch.float32, device=device
     )
+    th_t = torch.as_tensor(np.stack([thetas_np[g] for g, _ in full_slots], axis=0), dtype=torch.float32, device=device)
     clip_ids = torch.tensor([motion.names.index(ep["name"]) for _, ep in full_slots], dtype=torch.long, device=device)
     f0 = motion.clip_start[clip_ids]
     clip_end = motion.clip_end[clip_ids]
-    ep_limits = torch.tensor([min(len(ep["actions_ctrl"]), max_ctrl) for _, ep in full_slots], dtype=torch.long, device=device)
+    ep_limits = torch.tensor(
+        [min(len(ep["actions_ctrl"]), max_ctrl) for _, ep in full_slots], dtype=torch.long, device=device
+    )
 
     state = model.state_space.unflatten(s0_t)
-    a_prev = torch.zeros((n_slots, len(G1_JOINT_NAMES)), dtype=torch.float32, device=device)
+    a_prev = torch.zeros((n_slots, offsets.shape[1]), dtype=torch.float32, device=device)
     obs0 = mdp_obj.obs(state, a_prev, xi, f0)
-    obs_hist = obs0.unsqueeze(1).repeat(1, hist_len, 1)
+    obs_hist = obs0.unsqueeze(1).repeat(1, pi.hist, 1)
 
     preds = torch.empty((n_slots, max_ctrl, s0_t.shape[-1]), dtype=torch.float32, device=device)
     alive = torch.ones(n_slots, dtype=torch.bool, device=device)
@@ -602,7 +625,7 @@ def _evaluate_isaaclab_tracking(
     per_ep_buckets: dict[str, dict[str, list[dict[str, float]]]] = {
         g: {ep["name"]: [] for ep in episodes} for g in group_order
     }
-    closed_failed: dict[str, int] = {g: 0 for g in group_order}
+    closed_failed: dict[str, int] = dict.fromkeys(group_order, 0)
     for rot in range(rotations):
         order = group_order[rot % len(group_order) :] + group_order[: rot % len(group_order)]
         phys_batch = {
@@ -624,9 +647,7 @@ def _evaluate_isaaclab_tracking(
         ) as (env, native, pi):
             apply_tracking_physical(native, spec, phys_batch)
             closed_cap = (
-                max(len(ep["actions_ctrl"]) for ep in episodes)
-                if max_control_steps is None
-                else int(max_control_steps)
+                max(len(ep["actions_ctrl"]) for ep in episodes) if max_control_steps is None else int(max_control_steps)
             )
             rec = play_tracking_fine(
                 env,
@@ -684,13 +705,13 @@ def _parameter_summary(
     spec: USDParameterSpec, calibrated: dict[str, np.ndarray], truth: dict[str, np.ndarray]
 ) -> dict[str, float]:
     th_cal = spec.normalize(calibrated)
-    th_tru = spec.normalize(truth)
+    th_true = spec.normalize(truth)
     th_idl = spec.nominal_theta()
     return {
-        "normalized_rmse_ideal": float(np.sqrt(np.mean((th_idl - th_tru) ** 2))),
-        "normalized_rmse_calibrated": float(np.sqrt(np.mean((th_cal - th_tru) ** 2))),
+        "normalized_rmse_ideal": float(np.sqrt(np.mean((th_idl - th_true) ** 2))),
+        "normalized_rmse_calibrated": float(np.sqrt(np.mean((th_cal - th_true) ** 2))),
         **{
-            f"block_{b}_rmse": float(np.sqrt(np.mean((spec.block(th_cal, b) - spec.block(th_tru, b)) ** 2)))
+            f"block_{b}_rmse": float(np.sqrt(np.mean((spec.block(th_cal, b) - spec.block(th_true, b)) ** 2)))
             for b in spec.blocks
         },
     }
@@ -910,8 +931,12 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument("--mjcf", type=Path, help="Kinematics MJCF path (for tracking_policy)")
     parser.add_argument("--motions", type=Path, help="Reference motions directory (for tracking_policy)")
     parser.add_argument("--rotations", type=int, help="Override closed-loop evaluation rotations")
-    parser.add_argument("--open-window-control-steps", type=int, help="Override open-loop window length [control steps]")
-    parser.add_argument("--open-score-control-steps", type=int, help="Override open-loop scored horizon [control steps]")
+    parser.add_argument(
+        "--open-window-control-steps", type=int, help="Override open-loop window length [control steps]"
+    )
+    parser.add_argument(
+        "--open-score-control-steps", type=int, help="Override open-loop scored horizon [control steps]"
+    )
     parser.add_argument("--heldout-count", type=int, help="Override held-out trajectory count")
     parser.add_argument("--max-control-steps", type=int, help="Optional cap on closed-loop control steps")
     return parser
