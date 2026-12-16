@@ -7,11 +7,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 import hashlib
 import json
 import mmap
 import os
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -445,7 +445,7 @@ class TrajectoryCorpus:
                     if hasattr(arr, "_mmap") and hasattr(arr._mmap, "madvise") and hasattr(mmap, "MADV_RANDOM"):
                         arr._mmap.madvise(mmap.MADV_RANDOM)
             index = np.load(directory / "index.npy", allow_pickle=False)
-            heldout_set = set(int(i) for i in meta.get("heldout_episodes", []))
+            heldout_set = {int(i) for i in meta.get("heldout_episodes", [])}
             names = meta.get("episode_names", [f"ep_{i:03d}" for i in range(len(index))])
 
             for row_i, row in enumerate(index):

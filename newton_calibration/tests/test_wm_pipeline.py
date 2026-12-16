@@ -22,6 +22,7 @@ from examples.wm_calibration.common import (
     write_shard,
 )
 from examples.wm_calibration.evaluate import _render_markdown
+from examples.wm_calibration.sysID import _build_disjoint_split
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "examples" / "wm_calibration"
 
@@ -191,7 +192,9 @@ class TestWMPipelineConfigsAndCorpus(unittest.TestCase):
             self.assertEqual((c_50hz.record_stride, c_50hz.obs_sub_stride), (1, 2))
             np.testing.assert_array_equal(c_50hz.starts(3), [3])
             hs, ha, vh, s50, a50, _ = c_50hz.gather_with_history(np.array([0, 0]), np.array([0, 2]), 2, 4)
-            self.assertEqual((hs.shape, ha.shape, s50.shape, a50.shape), ((2, 4, s_dim), (2, 4, a_dim), (2, 3, s_dim), (2, 2, a_dim)))
+            self.assertEqual(
+                (hs.shape, ha.shape, s50.shape, a50.shape), ((2, 4, s_dim), (2, 4, a_dim), (2, 3, s_dim), (2, 2, a_dim))
+            )
             np.testing.assert_array_equal(vh, [0, 2])
 
     def test_markdown_report_renders_metrics_and_parameter_errors(self):
@@ -228,8 +231,6 @@ class TestWMPipelineConfigsAndCorpus(unittest.TestCase):
 
     def test_window_disjoint_split_uses_all_episodes_with_zero_state_overlap(self):
         """All non-heldout episodes participate in fit while excluding exact dev-window footprints."""
-        from examples.wm_calibration.sysID import _build_disjoint_split
-
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "shard_0"
             n_eps, n_obs, s_dim, a_dim = 4, 2000, 4, 2

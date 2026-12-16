@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
 
-# ruff: noqa: PLC0415 -- Load Torch / USD only when identification executes.
 
 """Step 4: Identify physical parameters with a frozen FlashNeRD world model and export a USD.
 
@@ -22,7 +21,6 @@ import numpy as np
 
 from newton_calibration.world_model import (
     USDParameterSpec,
-    compute_loss_stride,
     dense_world_model_loss,
     export_perturbed_usd,
     fit_world_model_parameters,
@@ -97,9 +95,7 @@ class _StridedFitView:
 
     def gather_with_history(self, trajectories: np.ndarray, starts: np.ndarray, window: int, history_len: int):
         actual = self.map_starts(trajectories, starts)
-        return self.corpus.gather_with_history(
-            trajectories, actual, window, history_len, loss_stride=self.loss_stride
-        )
+        return self.corpus.gather_with_history(trajectories, actual, window, history_len, loss_stride=self.loss_stride)
 
 
 def _sample_uniform_windows(fit_view: _StridedFitView, batch: int, _window: int, rng) -> tuple[np.ndarray, np.ndarray]:
@@ -152,9 +148,7 @@ def _build_disjoint_split(
     chosen = np.asarray(chosen_rows, dtype=np.int64).reshape(-1, 2)
     chosen = chosen[np.lexsort((chosen[:, 1], chosen[:, 0]))]
 
-    intervals_by_ep = [
-        _allowed_intervals(int(counts[ep]), reserved_by_ep[ep], num_obs) for ep in range(len(counts))
-    ]
+    intervals_by_ep = [_allowed_intervals(int(counts[ep]), reserved_by_ep[ep], num_obs) for ep in range(len(counts))]
     return _StridedFitView(corpus, intervals_by_ep, imagine_steps, loss_stride), chosen
 
 
@@ -251,9 +245,7 @@ def run_sysid(
             return self.base.gather(trajectories, starts, window, loss_stride=self.stride)
 
         def gather_with_history(self, trajectories, starts, window, history_len):
-            return self.base.gather_with_history(
-                trajectories, starts, window, history_len, loss_stride=self.stride
-            )
+            return self.base.gather_with_history(trajectories, starts, window, history_len, loss_stride=self.stride)
 
     def _loss_fn(
         m,

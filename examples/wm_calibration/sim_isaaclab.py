@@ -15,9 +15,6 @@ Supports two controller families driven purely by ``sim_cfgs.yaml``:
 from __future__ import annotations
 
 import contextlib
-import math
-import os
-import sys
 import time
 from collections.abc import Mapping
 from pathlib import Path
@@ -181,9 +178,7 @@ class MultisineIsaacLabSession:
                         linear_damping=float(sc["rigid_linear_damping"]),
                         angular_damping=float(sc["rigid_angular_damping"]),
                     ),
-                    articulation_props=NewtonArticulationCfg(
-                        self_collision_enabled=bool(sc["self_collision_enabled"])
-                    ),
+                    articulation_props=NewtonArticulationCfg(self_collision_enabled=bool(sc["self_collision_enabled"])),
                 ),
                 init_state=ArticulationCfg.InitialStateCfg(joint_pos=init_q, joint_vel={".*": 0.0}),
                 actuators=actuators,
@@ -290,6 +285,7 @@ class MultisineIsaacLabSession:
 
     def close(self) -> None:
         import gc
+
         import torch
 
         self.sim_ctx.clear_instance()
@@ -316,6 +312,7 @@ def tracking_policy_session(
     """Launch Isaac Lab's built-in floating-base tracking environment with its frozen policy."""
     import argparse
     import gc
+
     import torch
     from isaaclab.app import add_launcher_args, launch_simulation
     from isaaclab.utils import update_from_dict

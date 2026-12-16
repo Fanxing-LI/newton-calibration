@@ -276,7 +276,9 @@ def _collect_tracking_shard(
 
     target = Path(out_dir)
     target.mkdir(parents=True, exist_ok=True)
-    states_mm = np.lib.format.open_memmap(target / "states.npy", mode="w+", dtype=np.float32, shape=(total_states, s_dim))
+    states_mm = np.lib.format.open_memmap(
+        target / "states.npy", mode="w+", dtype=np.float32, shape=(total_states, s_dim)
+    )
     actions_mm = np.lib.format.open_memmap(
         target / "actions.npy", mode="w+", dtype=np.float32, shape=(total_actions, a_dim)
     )

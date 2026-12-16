@@ -12,7 +12,14 @@ from pathlib import Path
 
 import numpy as np
 
-from newton_calibration.world_model import USDParameterSpec, triangle_ok
+from newton_calibration.world_model import (
+    USDParameterSpec,
+    export_perturbed_usd,
+    extract_usd_spec,
+    flatten_base_usd,
+    read_usd_physical,
+    triangle_ok,
+)
 
 
 def _make_spec() -> USDParameterSpec:
@@ -105,13 +112,6 @@ class TestWorldModelUSD(unittest.TestCase):
     def test_usd_export_and_readback_preserve_all_physical_attributes(self):
         """Write and read back mass, CoM, inertia, armature, friction, damping, and offset in USD."""
         from pxr import Gf, Usd, UsdPhysics
-
-        from newton_calibration.world_model import (
-            export_perturbed_usd,
-            extract_usd_spec,
-            flatten_base_usd,
-            read_usd_physical,
-        )
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
