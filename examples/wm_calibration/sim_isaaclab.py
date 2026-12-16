@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import contextlib
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -308,6 +308,7 @@ def tracking_policy_session(
     mjcf_path: Path,
     motions_dir: Path,
     armature_from_usd: bool = True,
+    configure_env: Callable[[Any], None] | None = None,
 ):
     """Launch Isaac Lab's built-in floating-base tracking environment with its frozen policy."""
     import argparse
@@ -349,6 +350,8 @@ def tracking_policy_session(
     env_cfg.sim.dt = float(physics_dt)
     env_cfg.sim.render_interval = stride
     env_cfg.sim.physics.num_substeps = int(sim_cfg["solver"]["num_substeps"])
+    if configure_env is not None:
+        configure_env(env_cfg)
     env_cfg.play_mode()
     torch.manual_seed(int(seed))
 

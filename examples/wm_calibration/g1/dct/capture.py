@@ -39,7 +39,7 @@ def open_segment(model, states, actions, theta, burnin):
         )
         return pred, states[:, HISTORY + 1 :], _finite(pred)
 
-    # The archived rollout owns its history internally. Use the same tensor steps
+    # The standard rollout owns its history internally. Use the same tensor steps
     # here so both the state and the mutable attention rings survive the cut.
     batch = len(actions)
     with torch.no_grad():
@@ -69,7 +69,7 @@ def open_segment(model, states, actions, theta, burnin):
 
 
 def open_loss(fit, states, actions, theta, burnin):
-    """Apply the unchanged H-step discount and 61-channel Huber reduction to a contiguous suffix."""
+    """Apply the 61-channel Huber reduction to a contiguous suffix."""
     pred, target, valid = open_segment(fit.model, states, actions, theta, burnin)
     return fit.loss(pred, target), valid
 
@@ -123,15 +123,10 @@ class Captured:
 class Steps:
     """Keep one capture per active loss, independent of model history from any other update."""
 
-    def __init__(self, fit, theta, args, branch):
-        self.fit, self.theta, self.args = fit, theta, args
+    def __init__(self, fit, theta, branch, recipe):
+        self.fit, self.theta, self.branch, self.recipe = fit, theta, branch, recipe
         self.params = [*fit.model.trainable_parameters(), theta]
         self.graphs = {}
-        self.closed = None
-        if branch is not None:
-            from .closed_graph import GraphClosed
-
-            self.closed = GraphClosed(branch)
 
     def run(self, tag, tensors, weight, backward):
         if tag not in self.graphs:
@@ -141,53 +136,25 @@ class Steps:
     def primary(self, rows, starts, *, burnin=0, scale=1.0):
         import torch
 
-        args, fit, theta = self.args, self.fit, self.theta
-        horizon = fit.window
-
         def backward(states, actions, weight):
-            value, valid = open_loss(fit, states, actions, theta, burnin)
+            value, valid = open_loss(self.fit, states, actions, self.theta, burnin)
             (value * weight).backward()
             return torch.stack((value.detach(), valid.float()))
 
-        total = 0.0
-        for i in range(0, len(starts), args.micro):
-            sl = slice(i, i + args.micro)
-            source = fit.windows.gather(rows[sl], starts[sl], burnin + horizon)
-            values = [torch.as_tensor(t, device=fit.device) for t in source]
-            frac = len(starts[sl]) / len(starts)
-            tag = ("primary", len(starts[sl]), horizon, burnin, theta.requires_grad)
-            total += frac * self.run(tag, values, frac * scale, backward)
-        return total
+        source = self.fit.windows.gather(rows, starts, burnin + self.recipe.window)
+        values = [torch.as_tensor(t, device=self.fit.device) for t in source]
+        return self.run(("primary", len(rows), burnin), values, scale, backward)
 
-    def feedback(self, rows, starts, horizon, weight):
+    def feedback(self, rows, starts, weight):
         import torch
-
-        args, theta, branch = self.args, self.theta, self.closed
 
         def backward(frame, states, actions, w):
             vals, checks = [], []
-            for value, valid in branch.losses(
-                frame,
-                states,
-                actions,
-                theta,
-                horizon,
-                mode=args.closed_mode,
-                burnin=args.burnin,
-                tbptt=args.tbptt,
-                stop_action_grad=args.stop_action_grad,
-            ):
+            for value, valid in self.branch.losses(frame, states, actions, self.theta, self.recipe.tbptt):
                 vals.append(value.detach())
                 checks.append(valid)
                 (value * w).backward()
             return torch.stack((torch.stack(vals).sum(), torch.stack(checks).all().float()))
 
-        total = 0.0
-        for i in range(0, args.closed_batch, args.closed_micro):
-            sl = slice(i, min(i + args.closed_micro, args.closed_batch))
-            vals = branch.prepare(rows[sl], starts[sl], horizon, args.closed_mode, args.burnin)
-            frac = len(starts[sl]) / args.closed_batch
-            total += frac * self.run(
-                ("feedback", len(starts[sl]), horizon, theta.requires_grad), vals, frac * weight, backward
-            )
-        return total
+        values = self.branch.prepare(rows, starts, self.recipe.closed_horizon)
+        return self.run("feedback", values, weight, backward)

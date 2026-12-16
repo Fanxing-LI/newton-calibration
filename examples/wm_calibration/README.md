@@ -7,8 +7,9 @@ SPDX-License-Identifier: CC-BY-4.0
 
 A single robot-agnostic 5-step pipeline driven entirely by USD assets, one shared `examples/wm_calibration/error.yaml`, and per-robot `cfgs/sim_cfgs.yaml`. Every concrete numerical setting lives in YAML and can be overridden via CLI flags.
 
-For joint G1 identification starting from the LAFAN E8 checkpoint, see the
-[20 ms training recipe with policy feedback](g1/dct/README.md).
+For G1 identification from 50 Hz onboard logs, use the [LAFAN E8 recipe](g1/dct/README.md).
+It fits the world model and 326 physical parameters together. The recipe includes
+13 short training motions, two evaluation motions and an optional OvPhysX collector.
 
 ## Pipeline Overview
 

@@ -1,8 +1,8 @@
 {
   "protocol": "G1 LAFAN E8 joint SysID at 20 ms",
   "runtime": {
-    "python": "3.12.16",
-    "gpu": "NVIDIA L40S, 580.95.05",
+    "python": "3.12.13",
+    "gpu": "NVIDIA RTX PRO 5000 Blackwell",
     "versions": {
       "torch": "2.11.0+cu130",
       "newton": "1.8.0.dev0",
@@ -14,7 +14,10 @@
       "mujoco": "3.15.0",
       "mujoco-warp": "3.15.0",
       "ovphysx": "0.6.4.72118723",
-      "ovstage": "0.2.1.385922"
+      "ovstage": "0.2.1.385922",
+      "OpenUSD": "0.26.8",
+      "Pillow": "12.3.0",
+      "ffmpeg": "6.1.2"
     },
     "newton_revision": "71eeba16a717d4dcf0b9dd7056a7b6f863054dc3",
     "isaaclab_revision": "f0a09abada1d10b142522e8ebe1ba8b2fe2483f7",
@@ -27,7 +30,8 @@
       "terrain.py": "89b18bdd5bef72ca2beb064b8daff71d94dfb8da0c6e895ce1e4b4a66156e7a9",
       "tracking.py": "fce54efdfed58cf2791c10c54085da0161e4c644351dc71900bd695df39b0d1b",
       "networks.py": "22bd476c0926c38e13ef1027a3544fb37655e01fb6ed5414be87f4bcd1ae6efa"
-    }
+    },
+    "driver": "595.91.07"
   },
   "case_files": {
     "assets/g1_description/g1_29dof.xml": {
@@ -46,38 +50,6 @@
       "bytes": 8014764,
       "sha256": "83d6e64c74f908de00d2e8a03ee19ebafa0a47ff6df42bb2a4efc610a456d0f6"
     },
-    "cfgs/sim_cfgs.yaml": {
-      "bytes": 7058,
-      "sha256": "cc2f8103c47e7464063678705196ad0c3047b1a3e1d52c657d22eb374a0d5c05"
-    },
-    "code_sha256.json": {
-      "bytes": 6787,
-      "sha256": "22be3a92799a9cae42ccb9cd24f0c8d02fd82a2dd8e8a459463d910e17aaad76"
-    },
-    "datasets/sysid_ovphysx/r0/actions.npy": {
-      "bytes": 46921084,
-      "sha256": "c5bdaad01a292876aca6f03c889d0956fc67cc495e309860799684618bca87d9"
-    },
-    "datasets/sysid_ovphysx/r0/index.npy": {
-      "bytes": 2368,
-      "sha256": "4d211f5aff32010064ab69b58f8f5a67370a4e6114b5770c977f88c1064fc53d"
-    },
-    "datasets/sysid_ovphysx/r0/metadata.json": {
-      "bytes": 4783,
-      "sha256": "644a04677011bcc3c576e2a619ec82eac4693d4d9b58b00399ae8bb0d8dd90dd"
-    },
-    "datasets/sysid_ovphysx/r0/states.npy": {
-      "bytes": 459513264,
-      "sha256": "863265587bc910ee1c0dda6c238fdf2f7eafed4959f37818d2bc1a44082855e0"
-    },
-    "models/pre_E0/model_config.json": {
-      "bytes": 12382,
-      "sha256": "9720d14577ba0b5dbc0c708d8fd683deae0ef03586bc18def2ee69adf85bef95"
-    },
-    "models/pre_E0/world_model.pt": {
-      "bytes": 36895860,
-      "sha256": "9e7ac1d54b8b09d7fce655cfb05095259285fc7643f3ee1255e284ade412e53c"
-    },
     "models/pre_E8/model_config.json": {
       "bytes": 13103,
       "sha256": "03df11a4d2d858457b739ae8206c922152469a5dd15e4b713152423d43f17bc7"
@@ -85,24 +57,7 @@
     "models/pre_E8/world_model.pt": {
       "bytes": 80134004,
       "sha256": "e8f024b809028a81232bdc9e2a82e28bf09501cb95ecafa58e7c628dc5047998"
-    },
-    "protocol.json": {
-      "bytes": 2983,
-      "sha256": "1ab56001a9274d0423bda520f508a08772de2619cdbad7535ed80d33e2361c48"
-    },
-    "schedule.json": {
-      "bytes": 455673,
-      "sha256": "dcc9387af6b62cfb3dbaa6dd42e25a8bc2cc8996bc7f38738d9971b44fe9f021"
-    },
-    "target.json": {
-      "bytes": 4805,
-      "sha256": "d042f5238bdb63d00c7da313f24a52da563a71e3c9bfc6f9ecc72127f828f251"
     }
-  },
-  "motion_files": {
-    "hash_table": "schedule.json#motion_sha256",
-    "count": 40,
-    "bytes": 90487276
   },
   "original_training_source_sha256": {
     "fit.py": "35cfffcdc7ef2ccba2094944acaa2514b05ac7981ecd18c6a1dad5e936949add",
@@ -110,51 +65,91 @@
     "capture.py": "a796b22e0ea31d1032c0cfd2bb755e383d77f52c91f9473ce46d28ccdf93cda2",
     "closed_graph.py": "3605b4f68b0c6c85c7c1943cb8b1c7705be4712b8768d9c661c50d8daff9c530"
   },
-  "runs": {
-    "R4_DCT33_128_TB40": {
-      "horizon": 33,
-      "split": 32,
-      "seed": 101,
-      "update": 1000,
-      "sampling_sha256": "db1684a05089d48f578195cf11d19f68bc00af3044735a9ccd27b9816bbdc8fe",
-      "fit_receipt_sha256": "0b968b8ffea998ed030887b2dcb07999b86bff874f1f1dbf75da554f3e8af06a",
-      "replay_receipt_sha256": "abbd76ba4ff81f474ed1e9ed21c0047932e5a8701fbfbd3795e7dbb268852e51",
-      "input_restart_sha256": "a8545b2a33c7218cdcbdb02c43566c790caed931cb16c395e03deec86a64d64d",
-      "original_pair_sha256": {
-        "world_model.pt": "b3dfd486aa1f8ea6aed489104215e30acb5cc686875480542efe544adc4a6ad9",
-        "calibrated.usd": "f4fbe24975eb5acefe448b19680e1f29e4e79f5baa61fd6cb24a2df52679c862",
-        "theta_final.npy": "0aa6066afeab5746d2563fa7080670786862a83bdd8d121122892c919535c6d8"
-      }
+  "normalizers_sha256": "f675b9288c65bf0c9eadc527550d93b70ee4694d16b7a57668ce36a6ca909c64",
+  "loss_scale": {
+    "source": "max(pre_E0.out_norm.std(), pre_E0.error_floor)[-61:]",
+    "checkpoint_sha256": "9e7ac1d54b8b09d7fce655cfb05095259285fc7643f3ee1255e284ade412e53c",
+    "float32_le_sha256": "607a6a877ed439af856697c24b3e19a57e0ab5accb136c4cf680f843b033f288",
+    "values": [
+      0.2276277393102646,
+      0.1614244133234024,
+      0.2559708058834076,
+      0.03396707773208618,
+      0.021417343989014626,
+      0.02691710740327835,
+      0.05073697492480278,
+      0.038259007036685944,
+      0.0182622279971838,
+      0.0346255749464035,
+      0.021083630621433258,
+      0.028124963864684105,
+      0.05123352259397507,
+      0.03932599350810051,
+      0.018185695633292198,
+      0.009602831676602364,
+      0.011350792832672596,
+      0.008353853598237038,
+      0.03582864627242088,
+      0.024678925052285194,
+      0.03084886446595192,
+      0.03442927822470665,
+      0.026889396831393242,
+      0.00854714959859848,
+      0.010547986254096031,
+      0.034666188061237335,
+      0.02403838559985161,
+      0.03229156509041786,
+      0.03408154845237732,
+      0.026536807417869568,
+      0.00829918123781681,
+      0.010633077472448349,
+      0.4407481253147125,
+      0.3812067210674286,
+      0.5122830271720886,
+      0.8526613712310791,
+      1.177416443824768,
+      0.5623711943626404,
+      0.4459410309791565,
+      0.38134151697158813,
+      0.5186477899551392,
+      0.8739529848098755,
+      1.20653235912323,
+      0.5765078067779541,
+      0.20223911106586456,
+      0.3109778165817261,
+      0.23816834390163422,
+      0.42437881231307983,
+      0.35784757137298584,
+      0.4488085210323334,
+      0.49075067043304443,
+      0.49570783972740173,
+      0.13289332389831543,
+      0.11998520791530609,
+      0.43242594599723816,
+      0.3713834285736084,
+      0.5023926496505737,
+      0.5119345784187317,
+      0.51483154296875,
+      0.13270404934883118,
+      0.12696632742881775
+    ]
+  },
+  "simulation_files": {
+    "assets/default_ground_plane.usda": {
+      "bytes": 3369,
+      "sha256": "8d86d2473acd68f6e4f3763c52347eee283b521303c56d29b8bd733c72811636"
     },
-    "DCT33_128_TB40": {
-      "horizon": 33,
-      "split": 36,
-      "seed": 101,
-      "update": 1000,
-      "sampling_sha256": "3ac80094aa6d6e29ec319a6ab64a39221fd99a2c5a131f431a86dbbc11e3cb85",
-      "fit_receipt_sha256": "476e5e891f0a75958a1661a0c59d9d52f958c0d68780e7f98c70b081d0952b0c",
-      "replay_receipt_sha256": "bbb0cbb2a68bd54fcc7c4eba4e3bcc7ba7999b96940a4f5711384bd52d7a83f9",
-      "input_restart_sha256": "3305c32e7c6e643f4831c9a7e8595a4262d095e72b02afce3282fd7401382e4d",
-      "original_pair_sha256": {
-        "world_model.pt": "af44f7d252fa2bf36d245e2f3bd9000475e2c8e128d6a8ff88e1c5ff9cbc4974",
-        "calibrated.usd": "3bffd6c3f5135d637b5544a1fce8e9ca0c401140b1e37586d64dde6d846a8a59",
-        "theta_final.npy": "00c60bbbb94ced0282aa50ebc4bc8e8cd536092dde9a3100526fb4b8be8d457e"
-      }
+    "cfgs/robot/real_cfgs/g1_0.usd": {
+      "bytes": 8017157,
+      "sha256": "e7e2bcf47265cc963fa193c88979aab685137050eb82cea33c0d945a76369585"
     },
-    "DCT32_128_TB40": {
-      "horizon": 32,
-      "split": 36,
-      "seed": 101,
-      "update": 1000,
-      "sampling_sha256": "3ac80094aa6d6e29ec319a6ab64a39221fd99a2c5a131f431a86dbbc11e3cb85",
-      "fit_receipt_sha256": "6dde85efc87852d84e54bbd36968e18dd4d3a6761b823b32eb47c4df6cb1cc2b",
-      "replay_receipt_sha256": "b3b957bfc8e52937aba53fe01eee35843ca49b095376401f4a8a749f42ae25fb",
-      "input_restart_sha256": "60698c63f5c59460c2efe9aef556afd729dacf27f2526e647bd7d6adfeed6640",
-      "original_pair_sha256": {
-        "world_model.pt": "e41e37af6d160d01de2fae1d840df2970849803b3e8a968ea469038e4d7e4109",
-        "calibrated.usd": "bf3afc8369e23b69c7b24b0530e2083e9c6dc56e3ac6c6b50371ca918eecf7eb",
-        "theta_final.npy": "b7638aa9fc19c9b92c1ef41431887f764492d62b7e8fc428d744112bc2f78a63"
-      }
+    "cfgs/sim_cfgs.yaml": {
+      "bytes": 7058,
+      "sha256": "cc2f8103c47e7464063678705196ad0c3047b1a3e1d52c657d22eb374a0d5c05"
     }
+  },
+  "motion_manifests_sha256": {
+    "train": "ef6851195c56e1bc9cca31ed297eff7e314a547f3c2dd08db139da7637f133ab",
+    "eval": "f8a8cc643983ec5957bb5d97d22a211a4e408df4e264ab29285d31e9f32e71b5"
   }
 }
